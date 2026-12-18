@@ -3,44 +3,41 @@ on:
   push:
     branches:
       - main
-    pull_request:
-      branches:
-        - main
-      types: [opened, synchronize, reopened]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
-  id-token: write
-  pages: write
 jobs:
   build:
-    runs-on: ubuntu-latest
     env:
       REPO_NAME: ${{ github.event.repository.name }}
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: 'package.json'
-      - name: Restore node_modules cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.npm
-            ${{ github.workspace }}/node_modules
-            ${{ github.workspace }}/.next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
-      - name: Install dependencies
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Setup Yarn
+        run: npm install --global "yarn@$(node -p 'require("./package.json").volta.yarn')"
+      - name: yarn install
         run: yarn install --frozen-lockfile --prefer-offline
-      - name: Lint check
+      - name: yarn lint
         run: yarn lint
-      - name: Build
+      - name: yarn build
         run: yarn build
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v2
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: build
   deploy:
-    if: github.ref_name == 'main'
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -49,4 +46,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v2
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
